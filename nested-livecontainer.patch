@@ -1,8 +1,30 @@
 diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
-index 857a6f1..f343e8f 100644
+index 857a6f1..1ad6fb2 100644
 --- a/LiveContainer/LCBootstrap.m
 +++ b/LiveContainer/LCBootstrap.m
-@@ -754,7 +754,12 @@ int LiveContainerMain(int argc, char *argv[]) {
+@@ -750,11 +750,34 @@ int LiveContainerMain(int argc, char *argv[]) {
+     lcMainBundle = [NSBundle mainBundle];
+     lcUserDefaults = NSUserDefaults.standardUserDefaults;
+     
++    // Nested: our NSUserDefaults category now shadows the outer copy's, and the
++    // outer NSFileManager hook calls it before we have a value. Both versions are
++    // still in the method list, so take the outer copy's app group path.
++    const char *parentHome = getenv("LC_HOME_PATH");
++    if (parentHome && strcmp(parentHome, getenv("HOME")) != 0) {
++        Class meta = object_getClass(NSUserDefaults.class);
++        SEL sel = @selector(lcAppGroupPath);
++        unsigned int count = 0;
++        Method *methods = class_copyMethodList(meta, &count);
++        for (unsigned int i = 0; i < count && !lcAppGroupPath; i++) {
++            if (!sel_isEqual(method_getName(methods[i]), sel)) continue;
++            NSString *(*imp)(id, SEL) = (void *)method_getImplementation(methods[i]);
++            lcAppGroupPath = imp(NSUserDefaults.class, sel);
++        }
++        free(methods);
++        if (!lcAppGroupPath) lcAppGroupPath = @(getenv("HOME"));
++    }
++
+     lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName: [LCSharedUtils appGroupID]];
      lcAppUrlScheme = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
      lcAppGroupPath = [[NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:[NSClassFromString(@"LCSharedUtils") appGroupID]] path];
      isLiveProcess = [lcAppUrlScheme isEqualToString:@"liveprocess"];
