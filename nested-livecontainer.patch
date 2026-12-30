@@ -1,0 +1,18 @@
+diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
+index 857a6f1..f343e8f 100644
+--- a/LiveContainer/LCBootstrap.m
++++ b/LiveContainer/LCBootstrap.m
+@@ -754,7 +754,12 @@ int LiveContainerMain(int argc, char *argv[]) {
+     lcAppUrlScheme = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
+     lcAppGroupPath = [[NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:[NSClassFromString(@"LCSharedUtils") appGroupID]] path];
+     isLiveProcess = [lcAppUrlScheme isEqualToString:@"liveprocess"];
+-    setenv("LC_HOME_PATH", getenv("HOME"), 0);
++    // Nested: an outer LiveContainer already exported LC_HOME_PATH, but HOME is
++    // now our guest container. Use our own HOME so apps and data stay separate.
++    const char *outerHome = getenv("LC_HOME_PATH");
++    bool isNested = !isLiveProcess && outerHome && strcmp(outerHome, getenv("HOME")) != 0;
++    if (isNested) NSLog(@"[LCBootstrap] running nested inside %s", outerHome);
++    setenv("LC_HOME_PATH", getenv("HOME"), isNested ? 1 : 0);
+ 
+     NSString *selectedApp = [lcUserDefaults stringForKey:@"selected"];
+     NSString *selectedContainer = [lcUserDefaults stringForKey:@"selectedContainer"];
